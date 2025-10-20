@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ar">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>كلمة طيبة — MVP</title>
+  <style>
+    /* تصميم بسيط وواضح */
+    :root{--bg:#f7f7fb;--card:#fff;--accent:#e11d48;--muted:#6b7280}
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,'Noto Sans Arabic',Arial;direction:rtl;background:linear-gradient(180deg,#fef3f8 0%,var(--bg) 100%);margin:0;padding:20px;min-height:100vh;display:flex;align-items:center;justify-content:center}
+    .wrap{width:100%;max-width:880px;background:var(--card);border-radius:16px;box-shadow:0 10px 30px rgba(20,20,50,.06);padding:22px}
+    h1{margin:0 0 8px;font-size:22px}
+    p.lead{color:var(--muted);margin:0 0 18px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .card{background:#fff;border:1px solid #f1f1f6;padding:14px;border-radius:12px;min-height:150px;display:flex;flex-direction:column;gap:10px}
+    textarea{width:100%;min-height:84px;padding:8px;border-radius:8px;border:1px solid #e6e6ef;resize:vertical;font-size:14px}
+    button{background:var(--accent);color:#fff;padding:8px 12px;border-radius:8px;border:0;cursor:pointer}
+    select,input[type="text"]{padding:6px;border-radius:8px;border:1px solid #ececf3}
+    .muted{color:var(--muted);font-size:13px}
+    .small{font-size:13px}
+    audio{width:100%}
+    .recent{display:flex;flex-wrap:wrap;gap:8px}
+    .chip{background:#f7f7fb;padding:8px;border-radius:8px;border:1px solid #f0f0f5;font-size:13px}
+    .controls{display:flex;gap:8px;align-items:center}
+    @media (max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="wrap" role="main">
+    <header>
+      <h1>كلمة طيبة 🌷</h1>
+      <p class="lead">استقبل رسالة طيبة من شخص مجهول — أو أرسل أنت كلمة تُضيء يوم أحدهم.</p>
+    </header>
+
+    <section class="grid" aria-label="Main">
+      <!-- Receive -->
+      <div class="card" id="receiveCard">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>استقبل كلمة طيبة</strong>
+          <div class="controls">
+            <select id="regionSelect" title="اختر المنطقة">
+              <option value="any">الكل</option>
+              <option value="arab">العالم العربي</option>
+              <option value="global">العالم</option>
+            </select>
+            <button id="fetchBtn">جلب رسالة</button>
+          </div>
+        </div>
+
+        <div id="messageArea" style="flex:1;display:flex;align-items:center;justify-content:center;padding:10px;border-radius:8px;border:1px dashed #eee;background:#fbfbfd">
+          <div id="messageContent" class="muted small">اضغط "جلب رسالة" لتستقبل كلمة طيبة.</div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="muted small">الرسائل تُحذف بعد القراءة (MVP)</div>
+          <button id="sendAfterBtn" style="background:#06b6d4">أرسل كلمة بعد القراءة</button>
+        </div>
+      </div>
+
+      <!-- Send -->
+      <div class="card" id="sendCard">
+        <div><strong>أرسل كلمة طيبة</strong></div>
+        <form id="sendForm">
+          <textarea id="textInput" placeholder="اكتب كلمتك الطيبة هنا..."></textarea>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
+            <label class="small muted">مزاج:</label>
+            <select id="mood">
+              <option value="any">أي</option>
+              <option value="happy">😊 سعيد</option>
+              <option value="sad">😢 حزين</option>
+              <option value="calm">😌 هادئ</option>
+            </select>
+            <label class="small muted" style="margin-right:8px">المنطقة:</label>
+            <select id="regionSend">
+              <option value="any">الكل</option>
+              <option value="arab">العالم العربي</option>
+              <option value="global">العالم</option>
+            </select>
+            <div style="margin-left:auto;display:flex;gap:8px">
+              <button type="submit">أرسل</button>
+            </div>
+          </div>
+        </form>
+
+        <hr style="border:none;border-top:1px solid #f3f3f8;margin:10px 0">
+
+        <div>
+          <strong class="small">إرسال رسالة صوتية (اختياري)</strong>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+            <button id="recBtn">بدء التسجيل</button>
+            <button id="stopBtn" disabled>إيقاف</button>
+            <span id="recStatus" class="muted small">لم يبدأ التسجيل</span>
+          </div>
+          <div id="audioPreview" style="margin-top:10px"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer style="margin-top:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div class="muted small">خصوصيتك مهمة — هذا MVP يحتفظ برسائل نصية وصوتية في Firestore/Storage.</div>
+      <div><button id="clearRecentBtn" style="background:#ef4444">تنظيف مؤقت للعرض</button></div>
+    </footer>
+
+    <section style="margin-top:12px">
+      <div class="muted small">أحدث الكلمات (عرض عام):</div>
+      <div id="recent" class="recent" style="margin-top:8px"></div>
+    </section>
+  </div>
+
+  <!-- Firebase CDN (compat - سهل للاستخدام في ملف واحد) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-storage-compat.js"></script>
+
+  <script>
+  /***** -- ضع هنا تكوين Firebase الخاص بك (انسخ من لوحة Firebase) -- *****/
+  const firebaseConfig = {
+    apiKey: "AIzaSyDJ-ApEsO858qV4kDLCZXeegwV1UBsfecQ",
+  authDomain: "good-9ca5e.firebaseapp.com",
+  projectId: "good-9ca5e",
+  storageBucket: "good-9ca5e.firebasestorage.app",
+  messagingSenderId: "474401913931",
+  appId: "1:474401913931:web:a8cdd47b2c304debfa21ce",
+  measurementId: "G-MM7DYDQ55X"
+  };
+  /***** ----------------------------------------------------------------- *****/
+
+  // تهيئة
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+  const storage = firebase.storage();
+
+  // عناصر DOM
+  const fetchBtn = document.getElementById('fetchBtn');
+  const messageContent = document.getElementById('messageContent');
+  const regionSelect = document.getElementById('regionSelect');
+  const sendForm = document.getElementById('sendForm');
+  const textInput = document.getElementById('textInput');
+  const moodSelect = document.getElementById('mood');
+  const regionSend = document.getElementById('regionSend');
+  const recentDiv = document.getElementById('recent');
+  const sendAfterBtn = document.getElementById('sendAfterBtn');
+  const recBtn = document.getElementById('recBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const recStatus = document.getElementById('recStatus');
+  const audioPreview = document.getElementById('audioPreview');
+  const clearRecentBtn = document.getElementById('clearRecentBtn');
+
+  let currentFetched = null;
+  let mediaRecorder, audioChunks = [];
+
+  // جلب رسالة عشوائية (نجلب مجموعة صغيرة ونختار عشوائياً، ثم نحذف المستند المقروء)
+  async function fetchRandomMessage() {
+    messageContent.textContent = 'جاري التحميل...';
+    currentFetched = null;
+    const region = regionSelect.value;
+    try {
+      let q;
+      if (region === 'any') {
+        q = db.collection('messages').orderBy('createdAt','asc').limit(40);
+      } else {
+        q = db.collection('messages').where('region','==',region).orderBy('createdAt','asc').limit(40);
+      }
+      const snap = await q.get();
+      if (snap.empty) {
+        messageContent.textContent = 'لا توجد كلمات متاحة الآن — كن أنت البداية!';
+        return;
+      }
+      const docs = snap.docs;
+      const idx = Math.floor(Math.random()*docs.length);
+      const doc = docs[idx];
+      const data = doc.data();
+      currentFetched = { id: doc.id, ...data };
+      // عرض حسب النوع
+      if (currentFetched.type === 'audio' && currentFetched.audioURL) {
+        messageContent.innerHTML = `<audio controls src="${currentFetched.audioURL}"></audio>`;
+      } else {
+        messageContent.textContent = currentFetched.text || '(كلمة فارغة)';
+      }
+      // احذف المستند مباشرة بعد عرضه
+      await db.collection('messages').doc(currentFetched.id).delete();
+    } catch (e) {
+      console.error(e);
+      messageContent.textContent = 'حدث خطأ أثناء جلب الرسالة.';
+    }
+    loadRecent();
+  }
+
+  // إرسال رسالة نصية
+  sendForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const text = textInput.value.trim();
+    if (!text) return alert('اكتب كلمتك الطيبة أولاً.');
+    const doc = {
+      text,
+      mood: moodSelect.value,
+      region: regionSend.value,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      type: 'text'
+    };
+    try {
+      await db.collection('messages').add(doc);
+      alert('شكرًا! كلمتك الطيبة سيتلقاها شخص قريبًا ❤️');
+      textInput.value = '';
+      loadRecent();
+    } catch (e) {
+      console.error(e);
+      alert('فشل الإرسال. تأكد من إعداد Firebase.');
+    }
+  });
+
+  // تحميل أحدث الكلمات (عرض عام)
+  async function loadRecent() {
+    recentDiv.innerHTML = '';
+    try {
+      const snap = await db.collection('messages').orderBy('createdAt','desc').limit(8).get();
+      snap.forEach(d => {
+        const data = d.data();
+        const el = document.createElement('div');
+        el.className = 'chip';
+        if (data.type === 'audio') el.textContent = 'رسالة صوتية';
+        else el.textContent = data.text ? (data.text.length>60 ? data.text.slice(0,60)+'…' : data.text) : '(بدون نص)';
+        recentDiv.appendChild(el);
+      });
+    } catch(e){
+      // ignore
+    }
+  }
+
+  // زر "أرسل كلمة بعد القراءة" — يفتح مربع الإدخال لنكتب بسرعة
+  sendAfterBtn.addEventListener('click', ()=> {
+    textInput.value = currentFetched && currentFetched.text ? `شكراً لك - ${currentFetched.text}` : '';
+    window.scrollTo({top: document.body.scrollHeight, behavior:'smooth'});
+    document.getElementById('textInput').focus();
+  });
+
+  // تسجيل صوتي ورفع الملف
+  recBtn.addEventListener('click', async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioChunks = [];
+      mediaRecorder = new MediaRecorder(stream);
+      mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+      mediaRecorder.onstop = async () => {
+        const blob = new Blob(audioChunks, { type: 'audio/webm' });
+        // عرض معاينة
+        const url = URL.createObjectURL(blob);
+        audioPreview.innerHTML = `<audio controls src="${url}"></audio>`;
+        // رفع إلى Storage
+        const fileName = 'voices/' + Date.now() + '.webm';
+        const ref = storage.ref().child(fileName);
+        try {
+          await ref.put(blob);
+          const downloadURL = await ref.getDownloadURL();
+          // إضافة مستند في Firestore يشير إلى ملف الصوت
+          await db.collection('messages').add({
+            text: '(رسالة صوتية)',
+            audioURL: downloadURL,
+            mood: moodSelect.value,
+            region: regionSend.value,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+            type: 'audio'
+          });
+          alert('تم إرسال الرسالة الصوتية. شكراً لك!');
+          loadRecent();
+        } catch (err) {
+          console.error(err);
+          alert('فشل رفع الصوت. تأكد من إعداد Storage وSecurity Rules.');
+        }
+      };
+      mediaRecorder.start();
+      recStatus.textContent = 'جاري التسجيل...';
+      recBtn.disabled = true;
+      stopBtn.disabled = false;
+    } catch (err) {
+      console.error(err);
+      alert('لا يمكن الوصول إلى الميكروفون. تأكد من الأذونات.');
+    }
+  });
+
+  stopBtn.addEventListener('click', () => {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.stop();
+      recStatus.textContent = 'انتهى التسجيل';
+      recBtn.disabled = false;
+      stopBtn.disabled = true;
+    }
+  });
+
+  // زر تنظيف العرض (ليس حذف من DB، فقط لإعادة التحميل)
+  clearRecentBtn.addEventListener('click', ()=> {
+    recentDiv.innerHTML = '';
+  });
+
+  // زر جلب رسالة
+  fetchBtn.addEventListener('click', fetchRandomMessage);
+
+  // تحميل أولي
+  loadRecent();
+
+  </script>
+</body>
+</html>
